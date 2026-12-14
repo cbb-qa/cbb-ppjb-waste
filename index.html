@@ -416,6 +416,10 @@ body.rp-mode #mgmtReport{display:block}
   border-radius:10px;padding:14px 16px;font-weight:600}
 .upmsg.busy{color:var(--ink-soft,#5B6472);padding:4px 0}
 .upcard dl{display:none}
+.uploc{font-size:11.5px;line-height:1.55;color:var(--ink-soft,#5B6472);margin:2px 0 10px;
+  font-family:ui-monospace,Consolas,monospace;word-break:break-word}
+.uploc b{font-family:inherit;color:var(--ink,#1E2430)}
+.locdim{opacity:.7;font-style:italic}
 </style>
 </head>
 <body>
@@ -1769,9 +1773,9 @@ const SOURCE_REGISTER=[
   {grp:'4. Trend Analysis',file:'6. 2020-2026-02 PPJB Waste Trend Analysis (2026-07-01).xlsx',covers:'2020 – Sep 2026',sheets:'2020-2026',use:'Waste history 2021–2025; cross-checked equal to the yearly QA Waste Reports',orig:'Waste Report (file 6)'},
 ];
 const UP_KINDS={
-  qa:{n:1,title:'QA Waste Report',file:'Latest 2026 QA Waste Report (now: 7. 2026-09_PPJB Waste Report (2026-10-09).xlsx)',where:'Waste Report (main folder)',sheets:m=>`${QA_SHEET(m)} (row 38 TOTAL, V51) and Appendix 1 (month row)`,fills:'Section 1 Paper &amp; changeovers · Section 2 Corrugator S2 · Section 5 Plant wastage (Appendix 1)'},
-  prod:{n:2,title:'Production Waste Record',file:'WASTE RECORD ALL PROCESS (PROD) 26.xlsx',where:'Newest month folder in 5. Prod. &amp; Waste report that has it (today: 2026-10 Oct)',sheets:m=>`${PROD_SHEET(m)} (TOTAL column)`,fills:'Section 3 Printing by machine · Section 4 Finishing · cross-check of Section 2 Corrugator S2'},
-  rej:{n:3,title:'In-House Rejection Record',file:'IN HOUSE REJECTION RECORD 2026.xlsx',where:'Newest month folder in 5. Prod. &amp; Waste report that has it (today: 2026-09 Sept)',sheets:m=>`${PROD_SHEET(m)} (DS) and ${PROD_SHEET(m)} (NS) (TOTAL row)`,fills:'Section 6 In-house rejection (pieces and defects)'}
+  qa:{n:1,title:'QA Waste Report',loc:'Waste Report <span class="locdim">(main folder)</span><br>newest <b>7. &lt;month&gt;_PPJB Waste Report (&lt;date&gt;).xlsx</b>',file:'Latest 2026 QA Waste Report (now: 7. 2026-09_PPJB Waste Report (2026-10-09).xlsx)',where:'Waste Report (main folder)',sheets:m=>`${QA_SHEET(m)} (row 38 TOTAL, V51) and Appendix 1 (month row)`,fills:'Section 1 Paper &amp; changeovers · Section 2 Corrugator S2 · Section 5 Plant wastage (Appendix 1)'},
+  prod:{n:2,title:'Production Waste Record',loc:'Waste Report \\ 5. Prod. &amp; Waste report \\ <span class="locdim">newest month folder</span><br><b>WASTE RECORD ALL PROCESS (PROD) 26.xlsx</b>',file:'WASTE RECORD ALL PROCESS (PROD) 26.xlsx',where:'Newest month folder in 5. Prod. &amp; Waste report that has it (today: 2026-10 Oct)',sheets:m=>`${PROD_SHEET(m)} (TOTAL column)`,fills:'Section 3 Printing by machine · Section 4 Finishing · cross-check of Section 2 Corrugator S2'},
+  rej:{n:3,title:'In-House Rejection Record',loc:'Waste Report \\ 5. Prod. &amp; Waste report \\ <span class="locdim">newest month folder that has it</span><br><b>IN HOUSE REJECTION RECORD 2026.xlsx</b>',file:'IN HOUSE REJECTION RECORD 2026.xlsx',where:'Newest month folder in 5. Prod. &amp; Waste report that has it (today: 2026-09 Sept)',sheets:m=>`${PROD_SHEET(m)} (DS) and ${PROD_SHEET(m)} (NS) (TOTAL row)`,fills:'Section 6 In-house rejection (pieces and defects)'}
 };
 const UP={m:null, files:{}, res:{}, unknown:[]};
 function nextEntryMonth(){ const last=MONTHS[MONTHS.length-1]; const d=new Date(+last.slice(0,4),+last.slice(5),1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
@@ -1860,7 +1864,7 @@ function renderUpload(){
   document.getElementById('upCards').innerHTML=Object.entries(UP_KINDS).map(([k,d])=>{
     const f=UP.files[k], res=UP.res[k];
     const st = !f ? `<div class="st">Waiting for file</div>` : (res&&res.errors&&res.errors.length ? `<div class="st err">✗ ${esc(f.name)}<br>${esc(res.errors[0])}</div>` : `<div class="st ok">✓ ${esc(f.name)} read</div>`);
-    return `<div class="upcard"><h4><span class="num-b">${d.n}</span>${d.title}</h4>${st}</div>`; }).join('');
+    return `<div class="upcard"><h4><span class="num-b">${d.n}</span>${d.title}</h4><div class="uploc">${d.loc}</div>${st}</div>`; }).join('');
   const any=Object.keys(UP.files).length>0;
   document.getElementById('upOpen').disabled=!any;
   const _ua=document.getElementById('upAll'); if(_ua) _ua.disabled=!any;
