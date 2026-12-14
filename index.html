@@ -492,7 +492,7 @@ body.rp-mode #mgmtReport{display:block}
     </div>
     <div class="card" style="margin-top:16px" id="upResultCard">
       <div class="card-head"><div><h2>What was read</h2><p class="sub" id="upResultSub">Load at least one file to see the values.</p></div>
-        <div class="ctrl"><button class="btn" id="upClear">Clear files</button><button class="btn primary" id="upOpen" disabled>Open in Monthly entry to check &amp; save</button></div></div>
+        <div class="ctrl"><button class="btn" id="upClear">Clear files</button><button class="btn" id="upAll" disabled title="Scan this year's months in these files and add the ones not saved yet. Earlier years are never touched.">Add missing months (this year)</button><button class="btn primary" id="upOpen" disabled>Open in Monthly entry to check &amp; save</button></div></div>
       <div id="upChecks"></div>
       <div class="tbl-wrap" style="max-height:none"><table class="t num" id="upTable"></table></div>
     </div>
@@ -1821,6 +1821,7 @@ function renderUpload(){
     return `<div class="upcard"><h4><span class="num-b">${d.n}</span>${d.title}</h4><dl><dt>File</dt><dd>${esc(d.file)}</dd><dt>Folder</dt><dd>${d.where}</dd><dt>Sheets read</dt><dd>${d.sheets(UP.m)}</dd><dt>Fills</dt><dd>${d.fills}</dd></dl>${st}</div>`; }).join('');
   const any=Object.keys(UP.files).length>0;
   document.getElementById('upOpen').disabled=!any;
+  const _ua=document.getElementById('upAll'); if(_ua) _ua.disabled=!any;
   document.getElementById('upResultSub').innerHTML = any ? `${mLong(UP.m)}: values read from ${Object.values(UP.files).map(f=>'<b>'+esc(f.name)+'</b>').join(', ')}. Check them, then open the entry form.` : 'Load at least one file to see the values.';
   const ic={good:'✓',warn:'!',crit:'▲',info:'i'};
   const ch=any||UP.unknown.length?upChecks():[];
@@ -1862,6 +1863,69 @@ function upBuildEntry(){
   e.sources=Object.entries(UP.files).map(([k,f])=>({kind:k,name:f.name,size:f.size,modified:f.modified,readAt:new Date().toISOString()}));
   return e;
 }
+/* Read every month the uploaded files contain and save the ones not already in the
+   database. Months already saved are left untouched. */
+async function cloudSaveMonths(months){
+  const rows = months.map(m => ({ month:m, payload:ENTRIES[m], status:ENTRIES[m].status||'draft' }));
+  if(!rows.length) return 0;
+  await sbRest('entries?on_conflict=month', { method:'POST', body:rows,
+    headers:{'Prefer':'resolution=merge-duplicates,return=minimal'} });
+  return rows.length;
+}
+async function addAllMissingMonths(){
+  const info=document.getElementById('upAutoInfo'), btn=document.getElementById('upAll');
+  const keepM=UP.m, keepRes=UP.res;
+  const added=[], skipped=[];
+  // Current year only. Earlier years are audited history and are never rewritten.
+  const YEAR=+MONTHS[MONTHS.length-1].slice(0,4);
+  const cands=[]; for(let mo=1; mo<=12; mo++) cands.push(YEAR+'-'+String(mo).padStart(2,'0'));
+  const pname=(UP.files.prod&&UP.files.prod.name)||'';
+  const pm=pname.replace(/\.[^.]+$/,'').match(/(\d{4}|\d{2})(?!.*\d)/);
+  const prodYear = pm ? (pm[1].length===4 ? +pm[1] : 2000 + +pm[1]) : null;
+  btn.disabled=true; info.style.color=''; info.textContent='Reading every month in these files…';
+  try{
+    for(const m of cands){
+      if(ENTRIES[m]){ skipped.push(m); continue; }       // already saved - never overwrite
+      UP.m=m; upParse();
+      const q=UP.res.qa;
+      // The QA report's sheets carry the year (Jan26), so it decides which months exist.
+      // The production record's sheets are bare month names (JAN) and would match any year.
+      if(!(q && q.values && q.values.paper!=null)) continue;
+      const prodKept=UP.res.prod;
+      if(prodKept && prodYear!=null && prodYear!==+m.slice(0,4)) UP.res.prod=undefined;
+      const e=upBuildEntry();
+      UP.res.prod=prodKept;
+      // upBuildEntry stores only the truck-weight formulas; the entry form normally fills in
+      // the totals. There is no form here, so work them out the same way or plant wastage
+      // loses the whole "carton sold to Propulp" figure.
+      if(e.app){
+        const te=listTotal(e.app.e_list, e.app.d); if(te!=null) e.app.e=te;
+        const tf=listTotal(e.app.f_list, null);    if(tf!=null) e.app.f=tf;
+      }
+      // keep the status the audited history already carries (final / provisional)
+      const sRow=SEED.waste.find(r=>r.m===m);
+      if(sRow && sRow.st) e.status=sRow.st;
+      e.at=new Date().toISOString(); e.by=ME||'';
+      e.history=[{at:e.at, by:e.by, status:e.status}];
+      ENTRIES[m]=e; added.push(m);
+    }
+    if(added.length){
+      await cloudSaveMonths(added);
+      rebuild(); fillMonthSelect(); renderAll();
+    }
+    info.innerHTML = added.length
+      ? `Added <b>${added.length}</b> month(s): ${added.map(mLab).join(', ')}.` +
+        (skipped.length?` <span class="muted">${skipped.length} already saved, left unchanged.</span>`:'')
+      : `Nothing to add. Every ${YEAR} month in these files is already saved.`;
+  }catch(err){
+    added.forEach(m=>delete ENTRIES[m]);                  // keep memory in step with the database
+    info.style.color='#b91c1c';
+    info.textContent='Could not save: '+err.message;
+  }finally{
+    UP.m=keepM; UP.res=keepRes; upParse(); renderUpload();
+    btn.disabled=false;
+  }
+}
 async function autoReadSources(){
   const info=document.getElementById('upAutoInfo'); const t=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);
   let dir=null;
@@ -1898,6 +1962,7 @@ async function autoReadSources(){
   dz.addEventListener('drop',e=>{ const fl=[...(e.dataTransfer.files||[])]; if(fl.length) upReadFiles(fl); });
   document.getElementById('upMonth').addEventListener('change',e=>{ if(e.target.value){ UP.m=e.target.value; upParse(); renderUpload(); } });
   document.getElementById('upClear').onclick=()=>{ UP.files={}; UP.res={}; UP.unknown=[]; renderUpload(); };
+  document.getElementById('upAll').onclick=()=>addAllMissingMonths();
   document.getElementById('upOpen').onclick=()=>{ const e=upBuildEntry(); openEntry(UP.m,e); toast('Form filled from the source files. Check the integrity panel, then Save.'); };
 })();
 
