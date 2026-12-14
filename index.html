@@ -2410,8 +2410,9 @@ const BG_SRC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QDeRXhpZgAATU0
       const r=s[i],g=s[i+1],b=s[i+2];
       const mn=Math.min(r,g,b), mx=Math.max(r,g,b);
       // white line-work: bright and close to neutral
-      const on = mn>168 && (mx-mn)<46;
-      if(on){ d[i]=255; d[i+1]=255; d[i+2]=255; d[i+3]=Math.min(255,(mn-168)*4); }
+      // the line-work is near-pure white; skin highlights are warmer, so require neutrality
+      const on = mn>196 && (mx-mn)<20;
+      if(on){ d[i]=255; d[i+1]=255; d[i+2]=255; d[i+3]=Math.min(255,(mn-196)*6); }
     }
     wc.putImageData(out,0,0);
     glow=document.createElement('canvas'); glow.width=w; glow.height=hh; gctx=glow.getContext('2d');
@@ -2423,7 +2424,7 @@ const BG_SRC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QDeRXhpZgAATU0
     W=cv.clientWidth; H=cv.clientHeight;
     cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
     if(!ready) return;
-    sc=Math.max(W/IMG.naturalWidth, H/IMG.naturalHeight);     // cover
+    sc=Math.min(W/IMG.naturalWidth, H/IMG.naturalHeight);     // contain: show the whole artwork
     ox=(W-IMG.naturalWidth*sc)/2; oy=(H-IMG.naturalHeight*sc)/2;
     // sit the login card on the chip
     const st=document.getElementById('agStage');
@@ -2436,7 +2437,12 @@ const BG_SRC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QDeRXhpZgAATU0
 
   function frame(dt,now){
     if(!ready){ ctx.fillStyle='#0B1220'; ctx.fillRect(0,0,W,H); return; }
-    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#0a1118'; ctx.fillRect(0,0,W,H);
+    // blurred cover copy fills the margins so the edges don't read as black bars
+    const cs=Math.max(W/IMG.naturalWidth,H/IMG.naturalHeight);
+    const cw=IMG.naturalWidth*cs, chh=IMG.naturalHeight*cs;
+    ctx.save(); ctx.filter='blur(26px) brightness(0.55)';
+    ctx.drawImage(photo,(W-cw)/2,(H-chh)/2,cw,chh); ctx.restore();
     ctx.drawImage(photo,ox,oy,IMG.naturalWidth*sc,IMG.naturalHeight*sc);
     if(reduce) return;
 
