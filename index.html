@@ -953,8 +953,8 @@ const pctTick = v => (v*100).toFixed(v<0.1?1:0)+'%';
 /* ===================== OVERVIEW ===================== */
 function renderBanner(){
   const last=W[W.length-1], n=Object.keys(ENTRIES).length;
-  const bkTxt = backupDue() ? `<span class="bkdue">⚠ Backup not done since your last update${lastBackup()?` (last backup ${esc(fmtLocal(lastBackup()))})`:''} <button class="btn" style="padding:3px 9px" onclick="backupNow(false)">Back up now</button></span>` : (lastBackup()?`<span class="muted">Last backup ${esc(fmtLocal(lastBackup()))}</span>`:'');
-  const fileTxt = (wfDir? `Connected to folder <b>${esc(wfDir.name)}</b> (data file + backups)` : fileHandle? `Connected to <b>${esc(fileHandle.name)}</b>` : (n? `<b>${n}</b> entered month(s) saved in this browser only. Connect the data file to share them.` : 'No data file connected')) + (bkTxt?` <span class="muted">·</span> ${bkTxt}`:'');
+  const bkTxt = '';
+  const fileTxt = `Saved to the company database. <b>${n}</b> entered month(s); everyone signed in sees the same figures.` + (ME?` <span class="muted">·</span> Signed in as <b>${esc(ME)}</b>${IS_EDITOR?'':' (view only)'}`:'');
   const srcBannerHtml = `<span>Built-in source data to <b>${mLong(SEED.waste[SEED.waste.length-1].m)}</b> (QA Waste Reports, audited ${SEED.generated}).</span><span class="muted">·</span><span>${fileTxt}</span>${last.st!=='final'?`<span class="pill warn">! ${mLong(last.m)} is ${esc(last.st)}</span>`:''}`;
   document.getElementById('srcBanner').innerHTML = srcBannerHtml;
   const logBannerEl = document.getElementById('logBanner'); if(logBannerEl) logBannerEl.innerHTML = srcBannerHtml;
@@ -1412,7 +1412,7 @@ async function saveEntry(){
   ENTRIES[draft.m]=draft; ls.set(LS_ENTRIES,ENTRIES);
   const wrote=await writeFile();
   closeOv('ovEntry'); rebuild(); fillMonthSelect(draft.m); renderAll();
-  toast(wrote?`${mLong(draft.m)} saved to ${fileHandle.name}`:`${mLong(draft.m)} saved in this browser. Connect the data file to share it.`);
+  toast(wrote?`${mLong(draft.m)} saved. Everyone signed in sees it now.`:`${mLong(draft.m)} could NOT be saved to the database. Check your connection and save again.`);
   askBackup(`${mLong(draft.m)} has been saved. Please download a backup copy now, so this update is safe even if the data file is overwritten or lost.`);
 }
 
