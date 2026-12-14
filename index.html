@@ -2225,6 +2225,10 @@ window.__bootApp=(function init(){
 
 
 <div id="authGate" role="dialog" aria-modal="true">
+  <canvas id="agFx" aria-hidden="true"></canvas>
+  <button id="agMute" type="button" aria-label="Sound on or off" title="Sound on / off">&#128266;</button>
+  <div id="agStage">
+  <img id="agLogo" alt="Century Bond Bhd Group of Companies">
   <form id="authForm" autocomplete="on">
     <div class="ag-brand">
       <div class="ag-co">Century Bond Bhd Group of Companies</div>
@@ -2239,12 +2243,25 @@ window.__bootApp=(function init(){
     <div class="ag-msg" id="agMsg"></div>
     <div class="ag-note">Internal use only. Figures are held in the company database, not in this page.</div>
   </form>
+  </div>
 </div>
 <style>
 #authGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:#16213a;background-image:radial-gradient(900px 500px at 20% 0%,#24355c 0%,#16213a 60%)}
+  background:#0B1220;overflow:hidden}
+#agFx{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+#agStage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:min(400px,100%)}
+#agLogo{width:96px;height:auto;margin-bottom:18px;border-radius:10px;
+  filter:drop-shadow(0 0 18px rgba(255,154,60,.45)) drop-shadow(0 6px 18px rgba(0,0,0,.55));
+  animation:agGlow 3.4s ease-in-out infinite}
+@keyframes agGlow{0%,100%{filter:drop-shadow(0 0 14px rgba(255,154,60,.35)) drop-shadow(0 6px 18px rgba(0,0,0,.55))}
+  50%{filter:drop-shadow(0 0 26px rgba(255,186,90,.65)) drop-shadow(0 6px 18px rgba(0,0,0,.55))}}
+#agMute{position:absolute;right:16px;bottom:14px;z-index:2;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.18);color:#dfe6f5;border-radius:9px;padding:7px 10px;
+  font-size:15px;line-height:1;cursor:pointer}
+#agMute:hover{background:rgba(255,255,255,.16)}
+@media (prefers-reduced-motion: reduce){#agLogo{animation:none}}
 #authGate.gone{display:none}
-#authForm{width:min(400px,100%);background:#fff;border-radius:16px;padding:26px 26px 20px;
+#authForm{width:100%;background:#fff;border-radius:16px;padding:26px 26px 20px;
   box-shadow:0 20px 60px rgba(0,0,0,.4);font-family:system-ui,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column;gap:6px}
 .ag-brand{margin-bottom:14px}
 .ag-co{font-size:16px;font-weight:700;color:#16213a;letter-spacing:-.01em}
@@ -2326,6 +2343,7 @@ function applyRole(){
 }
 
 function finishBoot(){
+  if(window.__agFxStop) window.__agFxStop();
   document.getElementById('authGate').classList.add('gone');
   window.__bootApp();
   applyRole();
@@ -2357,6 +2375,177 @@ async function startApp(){
   }
   finishBoot();
 }
+
+/* ---------- Login backdrop: current running through circuit traces ----------
+   Everything is drawn and synthesised in the page: no image or audio files to host. */
+(function(){
+  const cv=document.getElementById('agFx'); if(!cv) return;
+  const ctx=cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // reuse the logo already embedded in the header instead of shipping a second copy
+  const hdr=document.querySelector('.brand img'), lg=document.getElementById('agLogo');
+  if(hdr&&lg) lg.src=hdr.src;
+
+  let W=0,H=0,DPR=1,traces=[],pulses=[];
+  const AMBER='255,154,60', CYAN='90,200,255';
+
+  function build(){
+    DPR=Math.min(devicePixelRatio||1,2);
+    W=cv.clientWidth; H=cv.clientHeight;
+    cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+    const step=Math.max(70,Math.min(110,Math.round(W/16)));
+    traces=[];
+    const n=Math.max(12,Math.min(26,Math.round(W/70)));
+    for(let i=0;i<n;i++){
+      // a trace is a run of right-angle segments, like a board track
+      let x=Math.round((Math.random()*W)/step)*step, y=-step;
+      const pts=[{x,y}];
+      let len=0, guard=0;
+      while(y<H+step && guard++<40){
+        const down=step*(1+Math.floor(Math.random()*3));
+        y+=down; pts.push({x,y}); len+=down;
+        if(Math.random()<0.62){
+          const dx=step*(1+Math.floor(Math.random()*2))*(Math.random()<0.5?-1:1);
+          x=Math.max(-step,Math.min(W+step,x+dx)); pts.push({x,y}); len+=Math.abs(dx);
+        }
+      }
+      const segs=[];
+      for(let k=1;k<pts.length;k++){
+        const a=pts[k-1],b=pts[k], d=Math.hypot(b.x-a.x,b.y-a.y);
+        if(d>0) segs.push({a,b,d});
+      }
+      traces.push({pts,segs,len:segs.reduce((t,s)=>t+s.d,0),hue:Math.random()<0.22?CYAN:AMBER});
+    }
+    pulses=[];
+    if(!reduce) for(let i=0;i<Math.min(16,traces.length);i++) spawn(i*0.13);
+  }
+  function spawn(delay){
+    const t=traces[(Math.random()*traces.length)|0]; if(!t||!t.len) return;
+    pulses.push({t,p:-(delay||0)*t.len,sp:60+Math.random()*120,w:46+Math.random()*60,lastNode:-1});
+  }
+  function at(t,dist){
+    let d=dist;
+    for(const s of t.segs){
+      if(d<=s.d){ const u=d/s.d; return {x:s.a.x+(s.b.x-s.a.x)*u, y:s.a.y+(s.b.y-s.a.y)*u}; }
+      d-=s.d;
+    }
+    return null;
+  }
+
+  function frame(dt){
+    ctx.clearRect(0,0,W,H);
+    // dark board wash
+    const g=ctx.createRadialGradient(W*0.25,0,0,W*0.25,0,Math.max(W,H));
+    g.addColorStop(0,'#16233c'); g.addColorStop(1,'#0B1220');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    // the tracks themselves
+    ctx.lineWidth=1.6; ctx.lineCap='round'; ctx.lineJoin='round';
+    for(const t of traces){
+      ctx.strokeStyle='rgba('+t.hue+',0.13)';
+      ctx.beginPath(); ctx.moveTo(t.pts[0].x,t.pts[0].y);
+      for(let i=1;i<t.pts.length;i++) ctx.lineTo(t.pts[i].x,t.pts[i].y);
+      ctx.stroke();
+      ctx.fillStyle='rgba('+t.hue+',0.22)';
+      for(let i=1;i<t.pts.length-1;i++){ ctx.beginPath(); ctx.arc(t.pts[i].x,t.pts[i].y,2.1,0,6.283); ctx.fill(); }
+    }
+
+    if(reduce) return;
+
+    // current travelling along them
+    ctx.lineWidth=2.6;
+    for(const pu of pulses){
+      pu.p+=pu.sp*dt;
+      if(pu.p-pu.w>pu.t.len){ pu.t=traces[(Math.random()*traces.length)|0]; pu.p=-pu.w; pu.sp=60+Math.random()*120; pu.lastNode=-1; continue; }
+      const head=at(pu.t,Math.max(0,Math.min(pu.p,pu.t.len)));
+      const tail=at(pu.t,Math.max(0,Math.min(pu.p-pu.w,pu.t.len)));
+      if(head&&tail){
+        const lg2=ctx.createLinearGradient(tail.x,tail.y,head.x,head.y);
+        lg2.addColorStop(0,'rgba('+pu.t.hue+',0)');
+        lg2.addColorStop(1,'rgba('+pu.t.hue+',0.95)');
+        ctx.strokeStyle=lg2; ctx.beginPath(); ctx.moveTo(tail.x,tail.y); ctx.lineTo(head.x,head.y); ctx.stroke();
+        ctx.save(); ctx.shadowBlur=18; ctx.shadowColor='rgba('+pu.t.hue+',0.9)';
+        ctx.fillStyle='rgba('+pu.t.hue+',1)';
+        ctx.beginPath(); ctx.arc(head.x,head.y,2.6,0,6.283); ctx.fill(); ctx.restore();
+      }
+      // flash + tick when the head reaches a corner
+      let acc=0;
+      for(let i=0;i<pu.t.segs.length;i++){
+        acc+=pu.t.segs[i].d;
+        if(pu.p>acc && pu.p-pu.sp*dt<=acc && pu.lastNode!==i){
+          pu.lastNode=i; const nd=pu.t.segs[i].b;
+          ctx.save(); ctx.shadowBlur=22; ctx.shadowColor='rgba('+pu.t.hue+',1)';
+          ctx.fillStyle='rgba(255,255,255,0.9)';
+          ctx.beginPath(); ctx.arc(nd.x,nd.y,3.4,0,6.283); ctx.fill(); ctx.restore();
+          tick();
+          break;
+        }
+      }
+    }
+  }
+
+  /* ---------- sound: synthesised, never autoplays ---------- */
+  let AC=null, hum=null, master=null, lastTick=0;
+  let muted = (function(){ try{ return localStorage.getItem('ppjb_fx_mute')==='1'; }catch(e){ return false; } })();
+  const btn=document.getElementById('agMute');
+  function paint(){ if(btn) btn.innerHTML = muted ? '&#128263;' : '&#128266;'; }
+  paint();
+
+  function startAudio(){
+    if(AC||muted||reduce) return;
+    try{
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain(); master.gain.value=0.5; master.connect(AC.destination);
+      // transformer hum
+      const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=320;
+      const hg=AC.createGain(); hg.gain.value=0.012; lp.connect(hg); hg.connect(master);
+      hum=[50,50.6,100.4].map(f=>{ const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.connect(lp); o.start(); return o; });
+    }catch(e){ AC=null; }
+  }
+  function tick(){
+    if(!AC||muted||AC.state!=='running') return;
+    const now=AC.currentTime;
+    if(now-lastTick<0.22) return;            // keep it sparse
+    lastTick=now;
+    const dur=0.06+Math.random()*0.05;
+    const buf=AC.createBuffer(1,Math.ceil(AC.sampleRate*dur),AC.sampleRate);
+    const ch=buf.getChannelData(0);
+    for(let i=0;i<ch.length;i++){ const k=1-i/ch.length; ch[i]=(Math.random()*2-1)*k*k; }
+    const src=AC.createBufferSource(); src.buffer=buf;
+    const bp=AC.createBiquadFilter(); bp.type='bandpass';
+    bp.frequency.setValueAtTime(1400+Math.random()*2600,now);
+    bp.frequency.exponentialRampToValueAtTime(380,now+dur);
+    bp.Q.value=7;
+    const g=AC.createGain(); g.gain.setValueAtTime(0.055,now);
+    g.gain.exponentialRampToValueAtTime(0.0008,now+dur);
+    src.connect(bp); bp.connect(g); g.connect(master); src.start(now); src.stop(now+dur);
+  }
+  // browsers block audio until the person interacts, so wait for the first gesture
+  ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,function once(){
+    removeEventListener(ev,once,true); startAudio(); if(AC&&AC.state==='suspended') AC.resume();
+  },true));
+  if(btn) btn.onclick=e=>{
+    e.preventDefault(); muted=!muted; paint();
+    try{ localStorage.setItem('ppjb_fx_mute',muted?'1':'0'); }catch(_){}
+    if(muted){ if(master) master.gain.value=0; }
+    else { startAudio(); if(AC){ if(AC.state==='suspended') AC.resume(); if(master) master.gain.value=0.5; } }
+  };
+
+  let last=performance.now(), raf=0;
+  function loop(now){
+    const dt=Math.min(0.05,(now-last)/1000); last=now;
+    frame(dt);
+    raf=requestAnimationFrame(loop);
+  }
+  function stop(){ if(raf) cancelAnimationFrame(raf), raf=0; }
+  function go(){ if(!raf){ last=performance.now(); raf=requestAnimationFrame(loop); } }
+  addEventListener('resize',()=>{ build(); });
+  document.addEventListener('visibilitychange',()=>{ document.hidden?stop():go(); });
+  build(); go();
+  // free it once the person is in
+  window.__agFxStop=()=>{ stop(); try{ if(hum) hum.forEach(o=>o.stop()); if(AC) AC.close(); }catch(e){} };
+})();
 
 document.getElementById('authForm').addEventListener('submit', async ev=>{
   ev.preventDefault();
