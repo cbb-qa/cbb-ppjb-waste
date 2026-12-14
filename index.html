@@ -2394,6 +2394,7 @@ const BG_SRC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QDeRXhpZgAATU0
 
   const IMG=new Image();
   const CHIP={x:590,y:325};            // centre of the AI chip in the artwork
+  const CROP={x:170,y:28,w:890,h:612}; // the circuit itself, without the dull outer edges
   let W=0,H=0,DPR=1,sc=1,ox=0,oy=0,ready=false;
   let photo=null, wires=null, glow=null, gctx=null;
 
@@ -2424,8 +2425,9 @@ const BG_SRC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QDeRXhpZgAATU0
     W=cv.clientWidth; H=cv.clientHeight;
     cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
     if(!ready) return;
-    sc=Math.min(W/IMG.naturalWidth, H/IMG.naturalHeight);     // contain: show the whole artwork
-    ox=(W-IMG.naturalWidth*sc)/2; oy=(H-IMG.naturalHeight*sc)/2;
+    sc=Math.max(W/CROP.w, H/CROP.h);      // cover the page with the cropped centre
+    ox=(W-CROP.w*sc)/2 - CROP.x*sc;       // offsets stay in full-image coordinates
+    oy=(H-CROP.h*sc)/2 - CROP.y*sc;
     // sit the login card on the chip
     const st=document.getElementById('agStage');
     if(st){ st.style.left=(ox+CHIP.x*sc)+'px'; st.style.top=(oy+CHIP.y*sc)+'px'; }
@@ -2437,12 +2439,6 @@ const BG_SRC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAkACQAAD/4QDeRXhpZgAATU0
 
   function frame(dt,now){
     if(!ready){ ctx.fillStyle='#0B1220'; ctx.fillRect(0,0,W,H); return; }
-    ctx.fillStyle='#0a1118'; ctx.fillRect(0,0,W,H);
-    // blurred cover copy fills the margins so the edges don't read as black bars
-    const cs=Math.max(W/IMG.naturalWidth,H/IMG.naturalHeight);
-    const cw=IMG.naturalWidth*cs, chh=IMG.naturalHeight*cs;
-    ctx.save(); ctx.filter='blur(26px) brightness(0.55)';
-    ctx.drawImage(photo,(W-cw)/2,(H-chh)/2,cw,chh); ctx.restore();
     ctx.drawImage(photo,ox,oy,IMG.naturalWidth*sc,IMG.naturalHeight*sc);
     if(reduce) return;
 
