@@ -408,6 +408,14 @@ body.rp-mode #mgmtReport{display:block}
 .tab{border:1px solid var(--line,#d6dbe6);border-radius:8px;background:var(--card,#fff);padding:6px 12px;border-bottom-width:1px}
 .tab:hover{border-color:var(--brand)}
 .tab.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+
+.upmsg{font-size:14px;line-height:1.5;padding:0}
+.upmsg.ok{background:var(--ok-bg,#E7F3EC);border:1px solid var(--ok,#2E7D53);color:var(--ok,#2E7D53);
+  border-radius:10px;padding:14px 16px;font-weight:600}
+.upmsg.bad{background:var(--danger-bg,#FBEAE7);border:1px solid var(--danger,#B23A2C);color:var(--danger,#B23A2C);
+  border-radius:10px;padding:14px 16px;font-weight:600}
+.upmsg.busy{color:var(--ink-soft,#5B6472);padding:4px 0}
+.upcard dl{display:none}
 </style>
 </head>
 <body>
@@ -473,32 +481,44 @@ body.rp-mode #mgmtReport{display:block}
   <!-- ============ UPLOAD SOURCE FILES ============ -->
   <section class="view" id="v-upload">
     <div class="card">
-      <div class="card-head">
-        <div><h2>Upload this month's source files</h2><p class="sub">Drop the three Excel files below. The dashboard reads the exact cells listed and fills the Monthly entry form for you. You still check the numbers and click Save. Nothing is uploaded to the internet; the files are read inside this browser only.</p></div>
-        <div class="ctrl"><label class="muted" for="upMonth" style="font-size:12px;font-weight:600">Month</label><input type="month" id="upMonth" class="sel"></div>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px">
-        <button type="button" class="btn primary" id="upAuto">📂 Read latest source files from folder</button>
-        <span class="muted" style="font-size:12px">Pick folder: 57. 2026 › 1. Polyplus JB › <b>Waste Report</b>. The newest QA Waste Report, Production Waste Record and In-House Rejection Record are found automatically.</span>
-      </div>
-      <div id="upAutoInfo" style="font-size:12.5px;margin:0 0 12px"></div>
+      <div class="card-head"><div>
+        <h2>Update the dashboard</h2>
+        <p class="sub">Drop the three Excel files below, then press one button. Nothing leaves this browser except the figures, which go to the company database.</p>
+      </div></div>
+
       <label class="dropzone" id="upDrop" for="upInput">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <b>Drop the Excel files here, or click to choose</b>
-        <span class="muted">You can select all three at once. The dashboard works out which file is which.</span>
+        <b>Drop the 3 Excel files here, or click to choose</b>
+        <span class="muted">Select all three at once &mdash; the dashboard works out which is which.</span>
         <input type="file" id="upInput" accept=".xlsx,.xlsm,.xls" multiple hidden>
       </label>
+
       <div class="grid g-3" id="upCards" style="margin-top:14px"></div>
+
+      <div id="upActions" style="margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <button class="btn primary" id="upAll" disabled style="font-size:15px;padding:11px 20px">Save all months to the dashboard</button>
+        <button class="btn" id="upClear">Clear files</button>
+        <span class="muted" style="font-size:12px">Months already saved are never overwritten. Earlier years are never touched.</span>
+      </div>
+      <div id="upAutoInfo" class="upmsg" style="margin-top:14px"></div>
+
+      <details style="margin-top:18px">
+        <summary class="muted" style="cursor:pointer;font-size:13px">Enter or correct one month by hand</summary>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <label class="muted" for="upMonth" style="font-size:12px;font-weight:600">Month</label>
+          <input type="month" id="upMonth" class="sel">
+          <button class="btn" id="upOpen" disabled>Open in Monthly entry</button>
+          <button type="button" class="btn" id="upAuto">Read latest files from folder</button>
+        </div>
+      </details>
     </div>
+
     <div class="card" style="margin-top:16px" id="upResultCard">
-      <div class="card-head"><div><h2>What was read</h2><p class="sub" id="upResultSub">Load at least one file to see the values.</p></div>
-        <div class="ctrl"><button class="btn" id="upClear">Clear files</button><button class="btn" id="upAll" disabled title="Scan this year's months in these files and add the ones not saved yet. Earlier years are never touched.">Add missing months (this year)</button><button class="btn primary" id="upOpen" disabled>Open in Monthly entry to check &amp; save</button></div></div>
+      <div class="card-head"><div><h2>What was read</h2><p class="sub" id="upResultSub">Load the files to see the values.</p></div></div>
       <div id="upChecks"></div>
-      <div class="tbl-wrap" style="max-height:none"><table class="t num" id="upTable"></table></div>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <div class="card-head"><div><h2>Which file to use</h2><p class="sub">Each month you need only the three files below. All paths are inside <code>…\57. 2026\1. Polyplus JB\Waste Report</code>.</p></div></div>
-      <div id="srcRegister"></div>
+      <details><summary class="muted" style="cursor:pointer;font-size:13px;margin-bottom:8px">Show every figure and its Excel cell</summary>
+        <div class="tbl-wrap" style="max-height:none"><table class="t num" id="upTable"></table></div>
+      </details>
     </div>
   </section>
 
@@ -1813,12 +1833,34 @@ function upChecks(){
     else out.push(['good','Corrugator figures in the QA report and the Production record agree.']); }
   return out;
 }
+function latestMonthInFiles(){
+  if(!UP.files.qa && !UP.files.prod) return null;
+  const keepM=UP.m, keepRes=UP.res, Y=+MONTHS[MONTHS.length-1].slice(0,4);
+  let found=null;
+  for(let mo=12; mo>=1; mo--){
+    const m=Y+'-'+String(mo).padStart(2,'0');
+    UP.m=m; upParse();
+    const q=UP.res.qa, p=UP.res.prod;
+    if((q&&q.values&&q.values.paper!=null) || (p&&p.values&&p.values.lian_tee_ds_ctrl!=null)){ found=m; break; }
+  }
+  UP.m=keepM; UP.res=keepRes; if(keepM) upParse();
+  return found;
+}
 function renderUpload(){
-  const um=document.getElementById('upMonth'); if(!UP.m){ UP.m=nextEntryMonth(); } um.value=UP.m;
+  const um=document.getElementById('upMonth');
+  if(!UP.m) UP.m = nextEntryMonth();
+  // If the chosen month is not in the loaded files, drop to the newest month they do contain,
+  // so the three cards report on real data instead of showing red for an empty future month.
+  if(Object.keys(UP.files).length){
+    const q0=UP.res.qa, p0=UP.res.prod;
+    const ok=(q0&&q0.values&&q0.values.paper!=null)||(p0&&p0.values&&p0.values.lian_tee_ds_ctrl!=null);
+    if(!ok){ const L=latestMonthInFiles(); if(L){ UP.m=L; upParse(); } }
+  }
+  um.value=UP.m;
   document.getElementById('upCards').innerHTML=Object.entries(UP_KINDS).map(([k,d])=>{
     const f=UP.files[k], res=UP.res[k];
     const st = !f ? `<div class="st">Waiting for file</div>` : (res&&res.errors&&res.errors.length ? `<div class="st err">✗ ${esc(f.name)}<br>${esc(res.errors[0])}</div>` : `<div class="st ok">✓ ${esc(f.name)} read</div>`);
-    return `<div class="upcard"><h4><span class="num-b">${d.n}</span>${d.title}</h4><dl><dt>File</dt><dd>${esc(d.file)}</dd><dt>Folder</dt><dd>${d.where}</dd><dt>Sheets read</dt><dd>${d.sheets(UP.m)}</dd><dt>Fills</dt><dd>${d.fills}</dd></dl>${st}</div>`; }).join('');
+    return `<div class="upcard"><h4><span class="num-b">${d.n}</span>${d.title}</h4>${st}</div>`; }).join('');
   const any=Object.keys(UP.files).length>0;
   document.getElementById('upOpen').disabled=!any;
   const _ua=document.getElementById('upAll'); if(_ua) _ua.disabled=!any;
@@ -1840,7 +1882,7 @@ function renderUpload(){
     ['Yield 2025','IN HOUSE REJECTION RECORD 2025.xlsx','8.New Source File\\3. In-House Rejection Record'],
     ['Backups before the 4 Nov 2026 corrections','10 files, read-only','8.New Source File\\6. Backup 2026-11-04']
   ];
-  document.getElementById('srcRegister').innerHTML =
+  const _sr=document.getElementById('srcRegister'); if(_sr) _sr.innerHTML =
     '<div class="usegrid">'+use.map(u=>`<div class="usecard"><div class="uc-h"><span class="num-b">${u.n}</span><b>${u.title}</b></div>
       <div class="uc-lab">Latest copy today</div><div class="uc-file">${u.now}</div>
       <dl><dt>Where</dt><dd>${u.where}</dd><dt>Sheets read for ${esc(ms)}</dt><dd>${u.sheets}</dd><dt>Fills sections</dt><dd>${u.fills}</dd></dl>
@@ -1882,7 +1924,7 @@ async function addAllMissingMonths(){
   const pname=(UP.files.prod&&UP.files.prod.name)||'';
   const pm=pname.replace(/\.[^.]+$/,'').match(/(\d{4}|\d{2})(?!.*\d)/);
   const prodYear = pm ? (pm[1].length===4 ? +pm[1] : 2000 + +pm[1]) : null;
-  btn.disabled=true; info.style.color=''; info.textContent='Reading every month in these files…';
+  btn.disabled=true; info.className='upmsg busy'; info.textContent='Reading every month in these files…';
   try{
     for(const m of cands){
       if(ENTRIES[m]){ skipped.push(m); continue; }       // already saved - never overwrite
@@ -1913,14 +1955,15 @@ async function addAllMissingMonths(){
       await cloudSaveMonths(added);
       rebuild(); fillMonthSelect(); renderAll();
     }
+    info.className='upmsg ok';
     info.innerHTML = added.length
-      ? `Added <b>${added.length}</b> month(s): ${added.map(mLab).join(', ')}.` +
-        (skipped.length?` <span class="muted">${skipped.length} already saved, left unchanged.</span>`:'')
-      : `Nothing to add. Every ${YEAR} month in these files is already saved.`;
+      ? `&#10003; Saved. ${added.length} month(s) added to the dashboard: ${added.map(mLab).join(', ')}.` +
+        (skipped.length?`<br><span style="font-weight:400">${skipped.length} month(s) were already saved and were left unchanged.</span>`:'')
+      : `&#10003; Already up to date. Every ${YEAR} month in these files is saved.`;
   }catch(err){
     added.forEach(m=>delete ENTRIES[m]);                  // keep memory in step with the database
-    info.style.color='#b91c1c';
-    info.textContent='Could not save: '+err.message;
+    info.className='upmsg bad';
+    info.textContent='Not saved: '+err.message+'  Nothing was changed. Try again.';
   }finally{
     UP.m=keepM; UP.res=keepRes; upParse(); renderUpload();
     btn.disabled=false;
